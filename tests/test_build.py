@@ -30,7 +30,8 @@ def world(tmp_path_factory):
                     FROM h9s, (VALUES (100), (20)) v(c))
                     TO '{d}/hab/h0={h0}/data_0.parquet'""")
     # one cell at 2000 m, the rest at 500 m
-    con.execute(f"""COPY (SELECT CASE WHEN h9 = {high} THEN 2000.0 ELSE 500.0 END AS elevation, h9, h8
+    con.execute(f"""COPY (SELECT CASE WHEN h9 = {high} THEN 2000.0 ELSE 500.0 END AS elevation, h9, h8,
+                    h3_cell_to_parent(h9, 6) AS h6, h3_cell_to_parent(h9, 5) AS h5
                     FROM h9s) TO '{d}/dem/h0={h0}/data_0.parquet'""")
     # sp 1: EN forest species, 0-1000 m, range = res-8 cell h8a
     # sp 2: VU shrubland species, no elevation limits, range = the res-5 cell (all of h8a and h8b)
@@ -71,6 +72,7 @@ def test_aoh_and_start(world, tmp_path):
     got = {(i, h8): v for i, h8, v in con.execute(
         f"SELECT id_no, h8, aoh_km2 FROM read_parquet('{out}/h0={w['h0']}/data_0.parquet')").fetchall()}
     assert n == len(got) == 3  # sp 1 in h8a; sp 2 in h8a and h8b
+    assert build.aoh_partition(w["h0"], str(out), w["src"]) == 3  # existing partition is reused
 
     def expect(h8, skip=()):
         return sum(0.5 * a for h9, a in w["area"].items() if w["h8_of"][h9] == h8 and h9 not in skip)

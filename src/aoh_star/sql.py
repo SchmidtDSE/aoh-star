@@ -68,14 +68,22 @@ def cells_sql(habitat: str, elevation: str, block_res: int) -> str:
 
     Habitat class 0 or below is no data or open water outside the map; it matches no species but
     keeps its share of the cell, so fractions are of the whole cell.
+
+    The res-6 and res-5 parents come from the elevation hex, which the catalog publishes with
+    h5-h8 columns; they are computed only for cells the elevation layer does not cover.
     """
     return f"""
-        WITH e AS (SELECT h9, AVG(elevation) AS elev FROM {elevation} GROUP BY h9)
-        SELECT f.h9, f.h8, h3_cell_to_parent(f.h9, 6) AS h6, h3_cell_to_parent(f.h9, 5) AS h5,
-               h3_cell_to_parent(f.h9, {block_res}) AS blk,
+        WITH e AS (SELECT h9, AVG(elevation) AS elev, ANY_VALUE(h6) AS h6, ANY_VALUE(h5) AS h5
+                   FROM {elevation} GROUP BY h9),
+        f AS (SELECT f.*, e.elev,
+                     COALESCE(e.h6, h3_cell_to_parent(f.h9, 6)) AS h6,
+                     COALESCE(e.h5, h3_cell_to_parent(f.h9, 5)) AS h5
+              FROM {habitat} f LEFT JOIN e USING (h9))
+        SELECT f.h9, f.h8, f.h6, f.h5,
+               h3_cell_to_parent(f.h5, {block_res}) AS blk,
                GREATEST(f.habitat_class, 0)::SMALLINT AS habitat_class, f.frac,
-               h3_cell_area(f.h9, 'km^2') AS area_km2, e.elev
-        FROM {habitat} f LEFT JOIN e USING (h9)"""
+               h3_cell_area(f.h9, 'km^2') AS area_km2, f.elev
+        FROM f"""
 
 
 def aoh_block_sql(cells: str, ranges: str, species: str, species_habitat: str, block: int | None = None) -> str:

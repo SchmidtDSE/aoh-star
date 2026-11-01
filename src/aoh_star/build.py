@@ -55,14 +55,24 @@ def stage_species(con, src: Sources, categories=tuple(sql.STAR_WEIGHTS)):
 
 
 def aoh_partition(h0: int, out: str, src: Sources = Sources(), block_res: int = 3,
-                  categories=tuple(sql.STAR_WEIGHTS), con=None) -> int:
+                  categories=tuple(sql.STAR_WEIGHTS), con=None, overwrite: bool = False) -> int:
     """Write AOH (id_no, h8, aoh_km2) for one h0 partition to <out>/h0=<h0>/data_0.parquet.
 
-    Returns the number of rows written. A partition with no habitat cells writes nothing.
+    Returns the number of rows written. A partition with no habitat cells writes nothing. A
+    partition already present at `out` is not recomputed unless `overwrite` is set; the rows it
+    holds are returned instead.
     """
     if not 0 <= block_res <= 5:
         raise ValueError("block_res must be 0-5: ranges are indexed as coarse as res 5")
     con = con or connect()
+    path = f"{out.rstrip('/')}/h0={h0}/data_0.parquet"
+    if not overwrite:
+        try:
+            n = con.execute(f"SELECT COUNT(*) FROM read_parquet('{path}')").fetchone()[0]
+            log(f"h0={h0}: already built ({n} rows) at {path}; skipping")
+            return n
+        except (duckdb.IOException, duckdb.HTTPException, duckdb.InvalidInputException):
+            pass
     stage_species(con, src, categories)
     log("species", con.execute("SELECT COUNT(*) FROM species").fetchone()[0])
 
@@ -87,7 +97,6 @@ def aoh_partition(h0: int, out: str, src: Sources = Sources(), block_res: int = 
 
     n = con.execute("SELECT COUNT(*) FROM aoh").fetchone()[0]
     if n:
-        path = f"{out.rstrip('/')}/h0={h0}/data_0.parquet"
         if not path.startswith("s3://"):
             os.makedirs(os.path.dirname(path), exist_ok=True)
         con.execute(f"COPY (SELECT * FROM aoh ORDER BY id_no, h8) TO '{path}' (FORMAT parquet, COMPRESSION zstd)")

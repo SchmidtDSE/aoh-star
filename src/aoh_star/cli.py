@@ -23,6 +23,7 @@ def main(argv=None):
     a.add_argument("--block-res", type=int, default=3)
     a.add_argument("--all-categories", action="store_true",
                    help="AOH for every assessed species, not only NT-CR (those START weighs)")
+    a.add_argument("--overwrite", action="store_true", help="recompute a partition already present at <out>")
 
     t = sub.add_parser("totals", help="global AOH per species")
     t.add_argument("aoh", help="AOH root written by `aoh`")
@@ -38,7 +39,7 @@ def main(argv=None):
     con = build.connect(args.threads, args.memory_limit)
     if args.cmd == "aoh":
         cats = ("LC", "NT", "VU", "EN", "CR", "DD") if args.all_categories else tuple(build.sql.STAR_WEIGHTS)
-        build.aoh_partition(args.h0, args.out, Sources(), args.block_res, cats, con)
+        build.aoh_partition(args.h0, args.out, Sources(), args.block_res, cats, con, args.overwrite)
     elif args.cmd == "totals":
         build.totals(args.aoh, args.out, con)
     else:
