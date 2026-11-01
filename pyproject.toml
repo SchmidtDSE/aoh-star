@@ -1,0 +1,18 @@
+[project]
+name = "aoh-star"
+version = "0.1.0"
+description = "Area of Habitat and STAR threat-abatement scores on H3, from the Boettiger lab data catalog"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["duckdb>=1.1"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+aoh-star = "aoh_star.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
